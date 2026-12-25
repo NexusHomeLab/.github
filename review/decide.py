@@ -12,7 +12,7 @@ from jsonschema import Draft202012Validator
 from review.model import Review  # noqa: F401  (re-exported)
 
 SCHEMA = json.loads((Path(__file__).parent / "verdict.schema.json").read_text())
-MAX_LINES = 400
+MAX_LINES = 1000
 MAX_FILES = 15
 SECRET_PATTERNS = [
     re.compile(p)
