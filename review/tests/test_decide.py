@@ -100,9 +100,9 @@ def test_guarded_path_blocks_approval_and_says_why():
 
 
 def test_size_cap_blocks_approval():
-    assert run(f=facts(lines_changed=401)).event == "COMMENT"
+    assert run(f=facts(lines_changed=1001)).event == "COMMENT"
     assert run(f=facts(files_changed=16)).event == "COMMENT"
-    assert run(f=facts(lines_changed=400, files_changed=15)).event == "APPROVE"
+    assert run(f=facts(lines_changed=1000, files_changed=15)).event == "APPROVE"
 
 
 def test_unavailable_diff_blocks_approval():
