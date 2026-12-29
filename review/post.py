@@ -54,10 +54,11 @@ def cmd_decide(args) -> int:
     repo, number = os.environ["REPO"], os.environ["PR_NUMBER"]
     data = Path(args.data)
     facts = Facts(**json.loads((data / "facts.json").read_text()))
-    current = _api("GET", f"/repos/{repo}/pulls/{number}")["head"]["sha"]
+    current = _api("GET", f"/repos/{repo}/pulls/{number}")
     review = decide(
         load_verdict(Path(args.verdict)), facts, os.environ["MODE"],
-        os.environ["REVIEW_OK"] == "true", current, (data / "pr.diff").read_text(),
+        os.environ["REVIEW_OK"] == "true", current["head"]["sha"], current["base"]["ref"],
+        (data / "pr.diff").read_text(),
     )
     if review is None:
         print("Nothing to post (mode off, or the PR moved on since prep).")
