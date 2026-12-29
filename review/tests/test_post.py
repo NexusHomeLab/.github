@@ -22,6 +22,28 @@ def test_load_verdict_missing_or_unparseable_is_none(tmp_path):
     assert load_verdict(good) == {"verdict": "approve"}
 
 
+def test_decide_uses_the_limit_of_the_repo_under_review(tmp_path, monkeypatch):
+    import review.post as post
+
+    head = "a" * 40
+    (tmp_path / "facts.json").write_text(json.dumps({
+        "head_sha": head, "base": "main", "default_branch": "main", "guarded": [], "lines_changed": 3,
+        "files_changed": 40, "diff_available": True, "skipped": [], "long_lines": False,
+    }))
+    (tmp_path / "pr.diff").write_text("")
+    (tmp_path / "verdict.json").write_text(json.dumps(
+        {"verdict": "approve", "summary": "Fine.", "complete": True, "findings": []}))
+    monkeypatch.setattr(post, "_api", lambda *_: {"head": {"sha": head}, "base": {"ref": "main"}})
+    monkeypatch.setenv("PR_NUMBER", "1")
+    monkeypatch.setenv("MODE", "approve")
+    monkeypatch.setenv("REVIEW_OK", "true")
+    out = tmp_path / "review.json"
+    for repo, event in [("NexusHomeLab/ledgar", "APPROVE"), ("NexusHomeLab/planner", "COMMENT")]:
+        monkeypatch.setenv("REPO", repo)
+        post.main(["decide", "--data", str(tmp_path), "--verdict", str(tmp_path / "verdict.json"), "--out", str(out)])
+        assert json.loads(out.read_text())["event"] == event
+
+
 def test_submit_path_does_not_import_jsonschema():
     import subprocess
     import sys
