@@ -14,6 +14,8 @@ from review.model import Review  # noqa: F401  (re-exported)
 SCHEMA = json.loads((Path(__file__).parent / "verdict.schema.json").read_text())
 MAX_LINES = 1000
 MAX_FILES = 15
+# Repos with their own file limit. Keep it at or below prep's MAX_FILES_WITH_CONTENT.
+REPO_MAX_FILES = {"ledgar": 40}
 SECRET_PATTERNS = [
     re.compile(p)
     for p in (
@@ -80,6 +82,7 @@ def _comment(mode: str, text: str) -> Review:
 
 def decide(
     verdict, facts: Facts, mode: str, review_ok: bool, current_head: str, current_base: str, diff: str,
+    repo: str,
 ):
     if mode == "off" or current_head != facts.head_sha:
         return None
@@ -105,10 +108,11 @@ def decide(
     if facts.guarded:
         shown = ", ".join(f"`{p}`" for p in facts.guarded[:10])
         reasons.append(f"touches guarded path(s) {shown}; needs the owner")
-    if facts.lines_changed > MAX_LINES or facts.files_changed > MAX_FILES:
+    max_files = REPO_MAX_FILES.get(repo, MAX_FILES)
+    if facts.lines_changed > MAX_LINES or facts.files_changed > max_files:
         reasons.append(
             f"too large to approve ({facts.lines_changed} lines, {facts.files_changed} files; "
-            f"limit {MAX_LINES} lines, {MAX_FILES} files)"
+            f"limit {MAX_LINES} lines, {max_files} files)"
         )
     if not facts.diff_available:
         reasons.append("the diff couldn't be fetched")

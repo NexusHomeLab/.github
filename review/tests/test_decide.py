@@ -27,8 +27,8 @@ def finding(severity="suggestion", line=2, path="src/app.py", body="Consider a c
     return {"path": path, "line": line, "severity": severity, "body": body}
 
 
-def run(v=None, f=None, mode="approve", ok=True, head=HEAD, base="main", diff=DIFF):
-    return decide(verdict() if v is None else v, f or facts(), mode, ok, head, base, diff)
+def run(v=None, f=None, mode="approve", ok=True, head=HEAD, base="main", diff=DIFF, repo="homelab"):
+    return decide(verdict() if v is None else v, f or facts(), mode, ok, head, base, diff, repo)
 
 
 def test_approves_a_clean_pr_against_the_default_branch():
@@ -127,6 +127,15 @@ def test_size_cap_blocks_approval():
     assert run(f=facts(lines_changed=1000, files_changed=15)).event == "APPROVE"
 
 
+def test_ledgar_allows_more_files_but_not_more_lines():
+    assert run(f=facts(lines_changed=1000, files_changed=40), repo="ledgar").event == "APPROVE"
+    r = run(f=facts(files_changed=41), repo="ledgar")
+    assert r.event == "COMMENT" and "limit 1000 lines, 40 files" in r.body
+    assert run(f=facts(lines_changed=1001), repo="ledgar").event == "COMMENT"
+    assert run(f=facts(files_changed=20, guarded=["Dockerfile"]), repo="ledgar").event == "COMMENT"
+    assert run(f=facts(files_changed=16), repo="planner").event == "COMMENT"
+
+
 def test_unavailable_diff_blocks_approval():
     r = run(f=facts(diff_available=False), diff="")
     assert r.event == "COMMENT" and "diff couldn't be fetched" in r.body
@@ -136,7 +145,7 @@ def test_incomplete_or_failed_review_never_approves():
     assert run(verdict(complete=False)).event == "COMMENT"
     r = run(ok=False)
     assert r.event == "COMMENT" and "didn't finish" in r.body
-    r = decide(None, facts(), "approve", True, HEAD, "main", DIFF)
+    r = decide(None, facts(), "approve", True, HEAD, "main", DIFF, "homelab")
     assert r.event == "COMMENT" and "didn't finish" in r.body
 
 

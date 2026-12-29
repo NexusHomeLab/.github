@@ -58,7 +58,7 @@ def cmd_decide(args) -> int:
     review = decide(
         load_verdict(Path(args.verdict)), facts, os.environ["MODE"],
         os.environ["REVIEW_OK"] == "true", current["head"]["sha"], current["base"]["ref"],
-        (data / "pr.diff").read_text(),
+        (data / "pr.diff").read_text(), repo.split("/", 1)[1],
     )
     if review is None:
         print("Nothing to post (mode off, or the PR moved on since prep).")
