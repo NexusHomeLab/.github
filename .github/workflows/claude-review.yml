@@ -4,10 +4,14 @@ name: claude-review
 # pull_request_target: runs main's copy of this file, never the PR's.
 on:
   pull_request_target:
-    types: [opened, synchronize, reopened, ready_for_review]
+    # edited: review again when a PR's base branch changes, because the diff does too.
+    types: [opened, edited, synchronize, reopened, ready_for_review]
 
+# A title or description edit gets its own group, so it can't cancel a running review.
 concurrency:
-  group: claude-review-${{ github.event.pull_request.number }}
+  group: >-
+    claude-review-${{ github.event.pull_request.number }}${{
+    github.event.action == 'edited' && !github.event.changes.base && format('-edit-{0}', github.run_id) || '' }}
   cancel-in-progress: true
 
 permissions: {}
@@ -16,6 +20,7 @@ jobs:
   claude-review:
     if: >-
       !github.event.pull_request.draft &&
+      (github.event.action != 'edited' || github.event.changes.base) &&
       github.event.pull_request.head.repo.full_name == github.repository
     uses: NexusHomeLab/.github/.github/workflows/require-claude-review.yml@main
     permissions:
