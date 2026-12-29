@@ -36,6 +36,8 @@ FOOTER = "\n\n---\n_Automated review by nexus-claude-reviewer (mode `{mode}`)._"
 @dataclass
 class Facts:
     head_sha: str
+    base: str
+    default_branch: str
     guarded: list[str]
     lines_changed: int
     files_changed: int
@@ -76,7 +78,9 @@ def _comment(mode: str, text: str) -> Review:
     return Review("COMMENT", text + FOOTER.format(mode=mode))
 
 
-def decide(verdict, facts: Facts, mode: str, review_ok: bool, current_head: str, diff: str):
+def decide(
+    verdict, facts: Facts, mode: str, review_ok: bool, current_head: str, current_base: str, diff: str,
+):
     if mode == "off" or current_head != facts.head_sha:
         return None
     if verdict is None or not review_ok:
@@ -93,6 +97,11 @@ def decide(verdict, facts: Facts, mode: str, review_ok: bool, current_head: str,
         reasons.append("Claude marked the review incomplete")
     if blocking:
         reasons.append(f"{len(blocking)} blocking finding(s)")
+    if facts.base != facts.default_branch:
+        # The approval would count for the default branch after a retarget, but this diff wasn't against it.
+        reasons.append(f"the reviewed diff targets `{facts.base}`, not `{facts.default_branch}`")
+    if current_base != facts.base:
+        reasons.append(f"the base branch changed from `{facts.base}` to `{current_base}` during the review")
     if facts.guarded:
         shown = ", ".join(f"`{p}`" for p in facts.guarded[:10])
         reasons.append(f"touches guarded path(s) {shown}; needs the owner")

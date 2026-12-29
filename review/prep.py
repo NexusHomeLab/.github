@@ -57,6 +57,8 @@ def make_facts(pr: dict, files: list[dict], repo: str, diff_available: bool, ski
     paths = [f["filename"] for f in files] + [f["previous_filename"] for f in files if f.get("previous_filename")]
     return {
         "head_sha": pr["head"]["sha"],
+        "base": pr["base"]["ref"],
+        "default_branch": pr["base"]["repo"]["default_branch"],
         "guarded": guarded_paths(paths, repo.split("/", 1)[1]),
         "lines_changed": pr["additions"] + pr["deletions"],
         "files_changed": pr["changed_files"],

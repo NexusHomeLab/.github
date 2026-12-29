@@ -14,8 +14,8 @@ DIFF = """diff --git a/src/app.py b/src/app.py
 
 
 def facts(**kw):
-    base = dict(head_sha=HEAD, guarded=[], lines_changed=3, files_changed=1, diff_available=True,
-                skipped=[], long_lines=False)
+    base = dict(head_sha=HEAD, base="main", default_branch="main", guarded=[], lines_changed=3,
+                files_changed=1, diff_available=True, skipped=[], long_lines=False)
     return Facts(**{**base, **kw})
 
 
@@ -27,8 +27,30 @@ def finding(severity="suggestion", line=2, path="src/app.py", body="Consider a c
     return {"path": path, "line": line, "severity": severity, "body": body}
 
 
-def run(v=None, f=None, mode="approve", ok=True, head=HEAD, diff=DIFF):
-    return decide(verdict() if v is None else v, f or facts(), mode, ok, head, diff)
+def run(v=None, f=None, mode="approve", ok=True, head=HEAD, base="main", diff=DIFF):
+    return decide(verdict() if v is None else v, f or facts(), mode, ok, head, base, diff)
+
+
+def test_approves_a_clean_pr_against_the_default_branch():
+    assert run().event == "APPROVE"
+    assert run(f=facts(base="trunk", default_branch="trunk"), base="trunk").event == "APPROVE"
+
+
+def test_never_approves_a_pr_reviewed_against_another_branch():
+    r = run(f=facts(base="feature"), base="feature")
+    assert r.event == "COMMENT" and "targets `feature`, not `main`" in r.body
+
+
+def test_never_approves_when_the_base_changed_during_the_review():
+    # Retargeted to main after prep fetched the diff against feature; the head is the same.
+    r = run(f=facts(base="feature"), base="main")
+    assert r.event == "COMMENT" and "from `feature` to `main` during the review" in r.body
+    assert run(base="feature").event == "COMMENT"
+
+
+def test_blocking_findings_still_block_when_the_base_changed():
+    r = run(verdict("request_changes", [finding("blocking")]), facts(base="feature"), base="main")
+    assert r.event == "REQUEST_CHANGES"
 
 
 def test_diff_lines_maps_new_side_lines():
@@ -114,7 +136,7 @@ def test_incomplete_or_failed_review_never_approves():
     assert run(verdict(complete=False)).event == "COMMENT"
     r = run(ok=False)
     assert r.event == "COMMENT" and "didn't finish" in r.body
-    r = decide(None, facts(), "approve", True, HEAD, DIFF)
+    r = decide(None, facts(), "approve", True, HEAD, "main", DIFF)
     assert r.event == "COMMENT" and "didn't finish" in r.body
 
 

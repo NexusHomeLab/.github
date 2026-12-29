@@ -1,6 +1,7 @@
 from review.prep import MAX_FILE_BYTES, build_files_txt, make_facts, skipped_paths
 
-PR = {"head": {"sha": "c" * 40}, "additions": 10, "deletions": 2, "changed_files": 2}
+PR = {"head": {"sha": "c" * 40}, "additions": 10, "deletions": 2, "changed_files": 2,
+      "base": {"ref": "main", "repo": {"default_branch": "main"}}}
 FILES = [
     {"filename": "src/a.py", "status": "modified"},
     {"filename": "docs/x.yml", "status": "renamed", "previous_filename": ".github/workflows/x.yml"},
@@ -10,6 +11,8 @@ FILES = [
 def test_make_facts():
     assert make_facts(PR, FILES, "NexusHomeLab/homelab", True, [], "") == {
         "head_sha": "c" * 40,
+        "base": "main",
+        "default_branch": "main",
         "guarded": [".github/workflows/x.yml"],
         "lines_changed": 12,
         "files_changed": 2,
